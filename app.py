@@ -118,7 +118,7 @@ with tab_test:
         min_quality = st.slider("Minimum trend quality", 0, 100, 0, 5)
     run_test = st.button("▶ Run historical test", type="primary")
     if run_test:
-        if history_count < bt_lookback + horizon + 1:
+        if history_count < bt_lookback + horizon:
             st.error("Download more candles or reduce the analysis window / forward horizon.")
         else:
             try:

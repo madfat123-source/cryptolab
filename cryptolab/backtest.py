@@ -16,8 +16,8 @@ def run_trend_backtest(candles: pd.DataFrame, lookback: int = 150, horizon: int 
         raise ValueError("Lookback should be at least 30 candles.")
     if horizon < 1:
         raise ValueError("Forward horizon must be at least one candle.")
-    if len(candles) < lookback + horizon + 1:
-        raise ValueError(f"Need at least {lookback + horizon + 1} candles for this test.")
+    if len(candles) < lookback + horizon:
+        raise ValueError(f"Need at least {lookback + horizon} candles for this test.")
     data = candles.reset_index(drop=True).copy()
     rows = []
     for i in range(lookback - 1, len(data) - horizon, horizon):

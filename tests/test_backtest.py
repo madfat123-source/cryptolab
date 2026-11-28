@@ -20,6 +20,13 @@ def sample_candles(n=420):
 
 
 class AnalysisTests(unittest.TestCase):
+    def test_backtest_accepts_exactly_one_evaluation_window(self):
+        candles = sample_candles(112)
+        _, metrics = run_trend_backtest(candles, lookback=100, horizon=12)
+        self.assertLessEqual(metrics["signals"], 1)
+        with self.assertRaisesRegex(ValueError, "Need at least 112 candles"):
+            run_trend_backtest(candles.iloc[:-1], lookback=100, horizon=12)
+
     def test_pivot_waits_for_right_confirmation_candle(self):
         frame = pd.DataFrame({
             "time": pd.date_range("2024-01-01", periods=4, freq="h", tz="UTC"),
@@ -45,10 +52,10 @@ class AnalysisTests(unittest.TestCase):
         candles = sample_candles()
         trades, metrics = run_trend_backtest(candles, lookback=100, horizon=12)
         self.assertIn("signals", metrics)
-        if not trades.empty:
-            gaps = pd.to_datetime(trades["signal_time"]).diff().dropna()
-            self.assertTrue((gaps >= pd.Timedelta(hours=12)).all())
-            self.assertIn("strategy_return_pct", trades.columns)
+        self.assertGreater(len(trades), 1)
+        gaps = trades["signal_time"].diff().dropna().dt.total_seconds()
+        self.assertTrue((gaps >= 12 * 3600).all())
+        self.assertIn("strategy_return_pct", trades.columns)
 
 
 if __name__ == "__main__":

@@ -42,12 +42,14 @@ def fetch_historical_ohlcv(symbol: str, interval: str, candles: int = 1500) -> p
         raise ValueError(f"Unsupported interval: {interval}")
     target = min(max(int(candles), 100), 5000)
     interval_ms = {"15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000}[interval]
-    start_time = int(time.time() * 1000) - target * interval_ms
+    current_open = int(time.time() * 1000) // interval_ms * interval_ms
+    start_time = current_open - target * interval_ms
     all_rows = []
     while len(all_rows) < target:
         batch_size = min(1000, target - len(all_rows))
         response = requests.get(BINANCE_KLINES_URL, params={
-            "symbol": symbol.upper(), "interval": interval, "limit": batch_size, "startTime": start_time
+            "symbol": symbol.upper(), "interval": interval, "limit": batch_size,
+            "startTime": start_time, "endTime": current_open - 1,
         }, timeout=25)
         response.raise_for_status()
         batch = response.json()

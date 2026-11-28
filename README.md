@@ -16,12 +16,17 @@ Quality is a heuristic evidence score, not a probability. The backtest evaluates
 
 ## Windows quick start
 
-1. Install Python 3.11+ and ensure python works in Command Prompt (python --version).
+1. Install 64-bit Python 3.12 with pip.
 2. Clone madfat123-source/cryptolab using GitHub Desktop.
 3. Double-click run.bat in the cloned folder.
 4. Open http://localhost:8501.
 
-run.bat creates .venv using python -m venv (not the optional Windows py launcher), installs dependencies and launches Streamlit using the virtual environment explicit Python path.
+`run.bat` checks that `.venv` uses Python 3.12. When creating it, the launcher checks `py -3.12`, standard Python 3.12 installation folders, and `python` on PATH. It installs wheel packages and starts Streamlit using the project interpreter.
+
+To install dependencies and run the tests from Command Prompt:
+
+    run.bat --setup-only
+    .venv\Scripts\python.exe -m unittest discover -s tests
 
 ## Updating
 
@@ -31,12 +36,13 @@ In GitHub Desktop select the repository, click Fetch origin, then Pull origin. S
 
 Open Command Prompt and run:
 
+    py -3.12 --version
     python --version
     where python
 
-If python --version works, the launcher should work. If it does not, repair Python via Windows Settings → Apps → Installed apps → Python → Modify, enable Add Python to environment variables / PATH (wording depends on installer), then close and reopen GitHub Desktop. You can also reinstall from python.org and select Add python.exe to PATH.
+If neither command finds Python 3.12 and the launcher cannot find it in a standard installation folder, repair the Python 3.12 installation and enable the Python launcher or add Python 3.12 to PATH. Reopen your terminal after changing PATH.
 
-If a .venv folder was created incorrectly, close the app, delete only the project's .venv folder, and launch run.bat again. Do not delete project files.
+If `.venv` is incomplete or uses a different Python version, close the app, rename the project's `.venv` folder to `.venv-backup`, and run `run.bat` again. If that backup name is taken, use a unique name matching `.venv-*-backup`.
 
 ## Analysis notes
 
