@@ -58,16 +58,6 @@ for /d %%P in ("%ProgramFiles%\Python*") do (
         if not errorlevel 1 goto env_ready
     )
 )
-if defined ProgramFiles(x86) (
-    for /d %%P in ("%ProgramFiles(x86)%\Python*") do (
-        if exist "%%~fP\python.exe" (
-            echo Trying: %%~fP\python.exe
-            call :try_python "%%~fP\python.exe"
-            if not errorlevel 1 goto env_ready
-        )
-    )
-)
-
 echo.
 echo ERROR: Could not find a working Python installation or create .venv.
 echo.
