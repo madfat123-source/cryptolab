@@ -1,61 +1,49 @@
 # CryptoLab
 
-Local crypto market-structure dashboard built with Python, Streamlit, Plotly and Binance public market data.
+Local crypto market-structure research dashboard built with Python, Streamlit, Plotly and Binance public market data.
 
-## Features in v0.2
+## v0.3: trend quality and detector backtest
 
-- BTCUSDT or another Binance spot pair; no API key required.
-- 15m, 1h, 4h and 1d timeframe analysis.
-- Configurable analysis window (default: 150 candles per timeframe).
-- Three independently configurable pivot scales: Micro, Swing and Macro.
-- Pivots require the configured number of candles to the right; unconfirmed pivots are not used.
-- HH/HL versus LH/LL evidence across several recent confirmed highs and lows.
-- Multi-timeframe agreement score with transparent timeframe weights.
-- Candlestick chart with confirmed pivot markers.
-- 60-second market-data cache and manual refresh.
+- Multi-scale pivots (Micro / Swing / Macro) with configurable left/right confirmation.
+- Trend quality score combines structural directional strength, agreement between pivot scales and amount of available pivot evidence.
+- Multi-timeframe agreement and overall quality.
+- Walk-forward detector backtest on historical closed candles.
+- Non-overlapping forward evaluation windows, configurable horizon and round-trip fee assumption.
+- Directional accuracy, win rate after costs, average return, compounded return, max drawdown and profit factor.
+- CSV export of every evaluated signal.
+
+Quality is a heuristic evidence score, not a probability. The backtest evaluates whether the trend detector direction aligned with the subsequent price move. It is not yet a full strategy simulator. Future strategy backtests should add explicit entry/exit rules, stop loss, position sizing, slippage, funding and execution assumptions.
 
 ## Windows quick start
 
-1. Install Python 3.11 or newer from https://www.python.org/downloads/ . During setup, enable Add Python to PATH.
-2. Install GitHub Desktop from https://desktop.github.com/ .
-3. In GitHub Desktop choose File → Clone repository, select madfat123-source/cryptolab, and choose a local folder.
-4. Open the cloned folder in File Explorer.
-5. Double-click run.bat. On first launch it creates .venv, installs dependencies and starts the dashboard.
-6. Open the local Streamlit address shown in the terminal (normally http://localhost:8501).
+1. Install Python 3.11+ and ensure python works in Command Prompt (python --version).
+2. Clone madfat123-source/cryptolab using GitHub Desktop.
+3. Double-click run.bat in the cloned folder.
+4. Open http://localhost:8501.
 
-The first installation needs internet access. Later launches reuse the local environment, though run.bat checks requirements each time.
+run.bat creates .venv using python -m venv (not the optional Windows py launcher), installs dependencies and launches Streamlit using the virtual environment explicit Python path.
 
-## Updating the app
+## Updating
 
-When new code is pushed to GitHub:
-1. Open GitHub Desktop.
-2. Select the cryptolab repository.
-3. Click Fetch origin, then Pull origin if offered.
-4. Double-click run.bat again.
+In GitHub Desktop select the repository, click Fetch origin, then Pull origin. Stop the running app with Ctrl+C in its terminal and run run.bat again.
 
-Run manually after first setup in PowerShell:
+## Python PATH troubleshooting
 
-    .venv\Scripts\activate
-    python -m streamlit run app.py
+Open Command Prompt and run:
+
+    python --version
+    where python
+
+If python --version works, the launcher should work. If it does not, repair Python via Windows Settings → Apps → Installed apps → Python → Modify, enable Add Python to environment variables / PATH (wording depends on installer), then close and reopen GitHub Desktop. You can also reinstall from python.org and select Add python.exe to PATH.
+
+If a .venv folder was created incorrectly, close the app, delete only the project's .venv folder, and launch run.bat again. Do not delete project files.
 
 ## Analysis notes
 
-The structure score is not a probability of future price movement. It summarizes directional consistency in confirmed swing highs and lows. Multi-timeframe agreement counts the selected timeframes whose signed score supports the combined direction. Default timeframe weights are 15m=0.5, 1h=1.0, 4h=1.5 and 1d=2.0; these are starting assumptions, not optimized parameters.
+A pivot at candle t is confirmed only after the configured number of subsequent candles have closed. The backtest evaluates a signal at candle close and measures close-to-close return after the chosen horizon. Samples are spaced by the horizon to avoid overlapping outcome windows. The test excludes sideways / transition signals and can filter low-quality signals.
 
-The analysis window (number of candles) and pivot sensitivity (candles left/right) are separate settings. A pivot with right-side setting of 5 is only confirmed after five subsequent candles have completed. This confirmation delay is intentional and helps prevent look-ahead bias.
-
-## Project structure
-
-    cryptolab/
-    ├── app.py
-    ├── cryptolab/
-    │   ├── __init__.py
-    │   ├── analysis.py
-    │   └── data.py
-    ├── requirements.txt
-    ├── run.bat
-    └── README.md
+Results depend on sample period, market regime, fees and parameters. Use out-of-sample periods and avoid optimizing on the same history used to report performance.
 
 ## Disclaimer
 
-For education and research only. This software does not provide investment advice or trading signals.
+For education and research only. This software does not provide investment advice or live trading signals.
