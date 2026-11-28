@@ -71,12 +71,11 @@ def analyze_timeframe(frame: pd.DataFrame, lookback: int = 150, scales: dict | N
     combined = sum(weighted) / total_weight if total_weight else 0.0
     direction = "Uptrend" if combined >= 20 else "Downtrend" if combined <= -20 else "Sideways / transition"
     sign = 1 if combined >= 20 else -1 if combined <= -20 else 0
-    active = [(r, r["weight"]) for r in results.values()
-              if r["weight"] > 0 and abs(r["signed_score"]) >= 20]
-    if sign and active:
-        agree_weight = sum(w for r, w in active if r["signed_score"] * sign >= 20)
-        active_weight = sum(w for _, w in active)
-        scale_agreement = 100.0 * agree_weight / active_weight if active_weight else 0.0
+    weighted_scales = [(r, r["weight"]) for r in results.values() if r["weight"] > 0]
+    if sign and weighted_scales:
+        agree_weight = sum(w for r, w in weighted_scales if r["signed_score"] * sign >= 20)
+        all_scale_weight = sum(w for _, w in weighted_scales)
+        scale_agreement = 100.0 * agree_weight / all_scale_weight if all_scale_weight else 0.0
     else:
         scale_agreement = 0.0
     pivot_count = sum(r["pivot_count"] for r in results.values())
