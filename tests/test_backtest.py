@@ -21,10 +21,18 @@ def sample_candles(n=420):
 
 class AnalysisTests(unittest.TestCase):
     def test_pivot_waits_for_right_confirmation_candle(self):
-        frame = sample_candles(80)
-        # With an incomplete right-side window, the last candidate cannot be confirmed.
-        pivots = find_pivots(frame.iloc[:3], left=1, right=1)
-        self.assertNotIn(2, pivots.get("index", pd.Series(dtype=int)).tolist())
+        frame = pd.DataFrame({
+            "time": pd.date_range("2024-01-01", periods=4, freq="h", tz="UTC"),
+            "high": [1.0, 3.0, 2.0, 4.0],
+            "low": [0.0, 1.0, 0.5, 2.0],
+            "open": [0.5, 2.0, 1.0, 3.0],
+            "close": [0.5, 2.0, 1.0, 3.0],
+            "volume": [1.0, 1.0, 1.0, 1.0],
+        })
+        pivots = find_pivots(frame, left=1, right=1)
+        indices = pivots["index"].tolist()
+        self.assertIn(1, indices)
+        self.assertNotIn(3, indices)
 
     def test_analysis_exposes_quality_components(self):
         result = analyze_timeframe(sample_candles(), lookback=150)
