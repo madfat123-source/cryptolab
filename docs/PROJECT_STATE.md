@@ -1,12 +1,51 @@
 # Project handoff — 2026-11-29
 
-## Current baseline — v0.4.0
+## Current baseline — v0.5.0
 
 CryptoLab uses Python, Streamlit and Plotly. Binance supplies public OHLCV and Bybit
 supplies the independently refreshed BTC/USDT spot quote with rolling 24-hour change.
 It provides multi-scale pivots, multi-timeframe trend agreement, heuristic trend
 quality, support and resistance zones, market context and walk-forward model
 comparison. The original trend-only study is still available.
+
+## v0.5 Obsidian Quant
+
+- app.py now routes eight workspace screens. cryptolab/ui contains the
+  palette, routed panels, chart, local version and draft store, parameter
+  definitions and knowledge articles. cryptolab/plan.py sizes hypothetical
+  positions after fees and rejects Spot Long plans above available capital.
+- The chart adds a volume pane and preserves user ranges by pair and interval
+  across routes. Its templates switch presentation layers. Bybit pricing and
+  Binance analysis are still independently refreshed.
+- Research Lab keeps completed experiments in the current session, passes the
+  full immutable version ID and configuration, and exports results and setup.
+  Editor previews use the active snapshot and are identified as previews.
+- The reference package was opened in Edge. The written handoff governs product
+  behavior. The production navigation includes a dedicated scenario, the chart
+  uses Plotly drawing tools, and only supported candle intervals are offered.
+
+### Regression and remaining limits
+
+Python 3.12.10, Streamlit 1.67.0 and Plotly 6.9.0 were used. Run
+`.venv\Scripts\python.exe -m unittest discover -s tests` and `pip check`.
+All 19 tests passed. The fixed 180-candle v0.4 fixture produced the same trend
+(Uptrend, quality 93.3), the same five detector signals with 60.0% directional
+accuracy, and equivalent trade, research and event row fingerprints.
+
+The Windows Edge smoke harness (tests/browser_obsidian.py) started run.bat
+on port 18503 and observed HTTP 200. It covered all eight routes, Dark and
+Light, browser widths 1440 and 1280, the 208/56 px sidebar, chart volume and
+fullscreen, Plotly zoom restore, the 420 px help drawer, Escape/focus return,
+local theme/model/plan saves, editor configuration transfer, real BTCUSDT
+research, the detector study and downloaded CSV/JSON payloads. The root
+workspace had no horizontal overflow. Local screenshots are under
+.cryptolab/qa/obsidian-v0.5/.
+
+See UI_ARCHITECTURE.md and DESIGN_SYSTEM.md for the migration map and rendering
+decisions. Native widget and table geometry can differ from the HTML. Chart
+drawings and research results are session-local unless exported. The trade journal
+contains saved plans. Timeframes 1m and 5m, execution records and new indicators
+remain outside the implemented data and research capabilities.
 
 ## v0.4 implementation and verification
 

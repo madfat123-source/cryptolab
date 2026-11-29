@@ -2,6 +2,17 @@
 
 Local crypto market research dashboard built with Python and Streamlit. Binance supplies candles and Bybit supplies the Bitcoin spot quote.
 
+## v0.5: Obsidian Quant
+
+- **Обзор** shows the live quote, rolling 24-hour change, a Binance close sparkline, the market scenario and the hypothetical trade-plan calculator.
+- Use **Обновить структуру** to analyse closed candles. **График** has price, volume, selectable pivot and zone layers, templates, zoom and fullscreen. Pair, interval and chart ranges survive navigation within the session.
+- **Стратегии и модели** lists the existing analytics. Edit a draft, save a new immutable version, apply a version to the workspace or pass its configuration to the experiment wizard in **Research Lab**.
+- In **Research Lab**, configure the history, methodology and execution assumption in order. Start the comparison on the final step. Use the **Детектор тренда** tab for the original detector study. Results survive navigation in the current session.
+- Use **?** beside a setting to open contextual help. Search **База знаний** for definitions. Switch the theme from the header or **Настройки**.
+- Preferences, model versions and trade-plan drafts are stored locally in the ignored `.cryptolab/` directory. Experiment results can be saved separately via CSV and JSON export.
+
+See [architecture](docs/ARCHITECTURE.md), the [UI map](docs/UI_ARCHITECTURE.md), [design tokens](docs/DESIGN_SYSTEM.md) and the [parameter registry](docs/PARAMETER_REGISTRY.md).
+
 ## v0.4: price zones and historical research
 
 - In **Live market structure**, choose timeframes and click **Update market structure**. Use **Support & resistance settings** to configure clustering and **Chart overlays** to filter zones and pivot markers.
@@ -36,6 +47,13 @@ To install dependencies and run the tests from Command Prompt:
 
     run.bat --setup-only
     .venv\Scripts\python.exe -m unittest discover -s tests
+
+Optional Windows browser smoke test (Microsoft Edge and public exchange access required):
+
+    .venv\Scripts\python.exe -m pip install playwright
+    .venv\Scripts\python.exe -X utf8 tests\browser_obsidian.py
+
+The browser test uses a separate local port and isolated preferences. It saves screenshots in `.cryptolab/qa/obsidian-v0.5/`.
 
 ## Updating
 

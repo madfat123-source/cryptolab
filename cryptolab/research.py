@@ -45,6 +45,7 @@ def run_research(
     min_trend: float = 0, min_level: float = 25, min_location: float = 10, min_context: float = 25,
     proximity: float = 0.75, room: float = 1.5, target_atr: float = 1, buffer_atr: float = 0,
     train_share: float = 0.6, validation_share: float = 0.2,
+    context_trend_weight: float = 0.6,
     scales: dict | None = None, max_extremes: int = 5, zone_options: dict | None = None,
     progress=None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -121,7 +122,8 @@ def run_research(
             baseline = assess_market(price, atr, trend, local, minimum_quality=0, proximity=proximity, room=room)
             location_context = assess_market(price, atr, trend, local, minimum_quality=min_level, proximity=proximity, room=room)
             full = assess_market(price, atr, combined, local, minimum_quality=min_level,
-                                 proximity=proximity, room=room, conflicting=conflict)
+                                 proximity=proximity, room=room, conflicting=conflict,
+                                 trend_weight=context_trend_weight, location_weight=1 - context_trend_weight)
             support_gap, resistance_gap = baseline["support_atr"], baseline["resistance_atr"]
             between = support_gap is not None and resistance_gap is not None and baseline["classification"] != "Inside Key Zone"
             long_location = between and support_gap <= proximity and resistance_gap >= room

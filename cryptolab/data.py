@@ -12,9 +12,9 @@ INTERVALS = {"15m": "15m", "1h": "1h", "4h": "4h", "1d": "1d"}
 
 
 @st.cache_data(ttl=1, show_spinner=False)
-def fetch_btc_quote() -> tuple[float, float]:
-    """Return the Bybit spot price in USDT and the rolling 24h change in percent."""
-    response = requests.get(BYBIT_TICKER_URL, params={"category": "spot", "symbol": "BTCUSDT"}, timeout=2)
+def fetch_btc_quote(symbol: str = "BTCUSDT") -> tuple[float, float]:
+    """Return the Bybit spot price in quote currency and the rolling 24h change."""
+    response = requests.get(BYBIT_TICKER_URL, params={"category": "spot", "symbol": symbol}, timeout=2)
     response.raise_for_status()
     try:
         payload = response.json()

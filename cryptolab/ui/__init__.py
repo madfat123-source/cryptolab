@@ -1,0 +1,1 @@
+"""Obsidian Quant presentation layer."""
