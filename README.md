@@ -46,6 +46,9 @@ If `.venv` is incomplete or uses a different Python version, close the app, rena
 
 ## Analysis notes
 
+The Bitcoin spot quote (BTC/USDT on Binance) refreshes every second while the app is open.
+Click **Update market structure** after selecting the pair, timeframes and pivot settings.
+
 A pivot at candle t is confirmed only after the configured number of subsequent candles have closed. The backtest evaluates a signal at candle close and measures close-to-close return after the chosen horizon. Samples are spaced by the horizon to avoid overlapping outcome windows. The test excludes sideways / transition signals and can filter low-quality signals.
 
 Results depend on sample period, market regime, fees and parameters. Use out-of-sample periods and avoid optimizing on the same history used to report performance.

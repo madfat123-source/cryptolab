@@ -1,12 +1,27 @@
 """Public Binance market data access."""
 from __future__ import annotations
 import time
+from math import isfinite
 import requests
 import pandas as pd
 import streamlit as st
 
 BINANCE_KLINES_URL = "https://api.binance.com/api/v3/klines"
+BINANCE_TICKER_URL = "https://api.binance.com/api/v3/ticker/price"
 INTERVALS = {"15m": "15m", "1h": "1h", "4h": "4h", "1d": "1d"}
+
+
+@st.cache_data(ttl=1, show_spinner=False)
+def fetch_btc_price() -> float:
+    response = requests.get(BINANCE_TICKER_URL, params={"symbol": "BTCUSDT"}, timeout=2)
+    response.raise_for_status()
+    try:
+        price = float(response.json()["price"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("Invalid Binance ticker response.") from exc
+    if not isfinite(price) or price <= 0:
+        raise ValueError("Invalid Binance ticker price.")
+    return price
 
 def _normalise_klines(rows: list) -> pd.DataFrame:
     columns = ["open_time", "open", "high", "low", "close", "volume", "close_time",

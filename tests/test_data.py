@@ -1,7 +1,18 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from cryptolab.data import fetch_historical_ohlcv
+from cryptolab.data import BINANCE_TICKER_URL, fetch_btc_price, fetch_historical_ohlcv
+
+
+class BitcoinPriceTests(unittest.TestCase):
+    @patch("cryptolab.data.requests.get")
+    def test_loads_spot_price_and_rejects_invalid_value(self, get):
+        get.return_value.json.return_value = {"price": "95000.25"}
+        self.assertEqual(fetch_btc_price.__wrapped__(), 95000.25)
+        get.assert_called_once_with(BINANCE_TICKER_URL, params={"symbol": "BTCUSDT"}, timeout=2)
+        get.return_value.json.return_value = {"price": "NaN"}
+        with self.assertRaisesRegex(ValueError, "Invalid Binance ticker price"):
+            fetch_btc_price.__wrapped__()
 
 
 class HistoricalDataTests(unittest.TestCase):

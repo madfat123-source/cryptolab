@@ -1,17 +1,31 @@
 from __future__ import annotations
 import pandas as pd
 import plotly.graph_objects as go
+import requests
 import streamlit as st
 
 from cryptolab.analysis import DEFAULT_SCALES, analyze_timeframe, combine_timeframes
 from cryptolab.backtest import run_trend_backtest
-from cryptolab.data import fetch_ohlcv, fetch_historical_ohlcv
+from cryptolab.data import fetch_btc_price, fetch_ohlcv, fetch_historical_ohlcv
 
 st.set_page_config(page_title="CryptoLab", page_icon="📈", layout="wide")
 st.title("📈 CryptoLab")
 st.caption("Market structure research · Binance public market data · Educational analysis, not financial advice")
 TF_WEIGHTS = {"15m": 0.5, "1h": 1.0, "4h": 1.5, "1d": 2.0}
 TF_LABELS = {"15m": "15 minutes", "1h": "1 hour", "4h": "4 hours", "1d": "1 day"}
+
+
+@st.fragment(run_every=1)
+def show_btc_price():
+    try:
+        st.session_state.btc_price = fetch_btc_price()
+    except (requests.RequestException, ValueError):
+        st.caption("Binance quote unavailable. Any displayed price is the last received.")
+    price = st.session_state.get("btc_price")
+    st.metric("Bitcoin · BTC/USDT", f"{price:,.2f} USDT" if price is not None else "—")
+
+
+show_btc_price()
 
 def get_scale_configs() -> dict:
     configs = {}
@@ -32,11 +46,6 @@ with st.sidebar:
     scale_configs = get_scale_configs()
     max_extremes = st.slider("Recent highs/lows per scale", 3, 8, 5)
     live_lookback = st.slider("Live analysis candles", 50, 500, 150, 25)
-    refresh = st.button("↻ Refresh market data", use_container_width=True)
-
-if refresh:
-    fetch_ohlcv.clear()
-    fetch_historical_ohlcv.clear()
 
 tab_live, tab_test = st.tabs(["📊 Live market structure", "🧪 Trend detector backtest"])
 
@@ -48,14 +57,24 @@ with tab_live:
     elif not selected_tfs:
         st.info("Select at least one timeframe.")
     else:
+        settings = (symbol, tuple(selected_tfs), live_lookback, scale_configs, max_extremes)
+        if st.button("Update market structure"):
+            results, errors = {}, {}
+            with st.spinner("Loading candles and analysing market structure..."):
+                for tf in selected_tfs:
+                    try:
+                        fetch_ohlcv.clear(symbol, tf, live_lookback + 50)
+                        candles = fetch_ohlcv(symbol, tf, live_lookback + 50)
+                        results[tf] = analyze_timeframe(candles, live_lookback, scale_configs, max_extremes)
+                    except Exception as exc:
+                        errors[tf] = str(exc)
+            st.session_state.structure_snapshot = (settings, results, errors)
+        snapshot = st.session_state.get("structure_snapshot")
         results, errors = {}, {}
-        with st.spinner("Loading candles and analysing market structure..."):
-            for tf in selected_tfs:
-                try:
-                    candles = fetch_ohlcv(symbol, tf, min(live_lookback + 50, 1000))
-                    results[tf] = analyze_timeframe(candles, live_lookback, scale_configs, max_extremes)
-                except Exception as exc:
-                    errors[tf] = str(exc)
+        if snapshot and snapshot[0] == settings:
+            _, results, errors = snapshot
+        else:
+            st.info("Click Update market structure to analyse the selected settings.")
         for tf, message in errors.items():
             st.error(f"{tf}: {message}")
         if results:

@@ -43,6 +43,18 @@ backups, and README.md documents setup and recovery.
 
 ## Limitations and next milestone
 
+The dashboard now polls the Binance BTC/USDT spot quote in a separate
+one-second Streamlit fragment. A failed request leaves the last received price
+visible with a warning. The Update market structure button explicitly reloads
+closed candles and calculates pivots and trends for the selected settings.
+The session keeps the result across reruns while those settings match.
+
+The change touches app.py, cryptolab/data.py and tests/test_data.py.
+Python 3.12 unittest discovery passed all 6 tests. A live Binance request
+returned a positive spot quote. AppTest with mocked data verified the quote,
+manual analysis, result retention and warning on a quote failure. Browser
+timer cadence was not measured.
+
 The backtest is a detector event study with hypothetical close-to-close
 execution. Slippage, funding, fills and sizing remain outside the current
 model. Binance availability depends on network and region. Streamlit 1.67
