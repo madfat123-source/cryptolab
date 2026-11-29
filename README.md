@@ -1,6 +1,15 @@
 # CryptoLab
 
-Local crypto market-structure research dashboard built with Python, Streamlit, Plotly and Binance public market data.
+Local crypto market research dashboard built with Python and Streamlit. Binance supplies candles and Bybit supplies the Bitcoin spot quote.
+
+## v0.4: price zones and historical research
+
+- In **Live market structure**, choose timeframes and click **Update market structure**. Use **Support & resistance settings** to configure clustering and **Chart overlays** to filter zones and pivot markers.
+- **Market assessment** shows the trend, nearby zones, price distances and conflicting evidence for the selected chart. Download the zone table as CSV.
+- In **Research Lab**, choose a timeframe, history and execution assumption, then click **Run research comparison**. Compare models and level reactions by chronological period. Download observations, event data, model metrics and the experiment configuration.
+- **Trend detector backtest** remains available for the existing detector study.
+
+See [Research methodology](docs/RESEARCH.md) for the zone rules, quality formulas and evaluation limitations.
 
 ## v0.3: trend quality and detector backtest
 
@@ -46,7 +55,7 @@ If `.venv` is incomplete or uses a different Python version, close the app, rena
 
 ## Analysis notes
 
-The Bitcoin spot quote (BTC/USDT on Binance) refreshes every second while the app is open.
+The Bitcoin spot quote (BTC/USDT on Bybit) and rolling 24-hour change refresh every second while the app is open.
 Click **Update market structure** after selecting the pair, timeframes and pivot settings.
 
 A pivot at candle t is confirmed only after the configured number of subsequent candles have closed. The backtest evaluates a signal at candle close and measures close-to-close return after the chosen horizon. Samples are spaced by the horizon to avoid overlapping outcome windows. The test excludes sideways / transition signals and can filter low-quality signals.

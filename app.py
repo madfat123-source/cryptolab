@@ -4,28 +4,39 @@ import plotly.graph_objects as go
 import requests
 import streamlit as st
 
+from cryptolab import __version__
 from cryptolab.analysis import DEFAULT_SCALES, analyze_timeframe, combine_timeframes
 from cryptolab.backtest import run_trend_backtest
-from cryptolab.data import fetch_btc_price, fetch_ohlcv, fetch_historical_ohlcv
+from cryptolab.data import fetch_btc_quote, fetch_ohlcv, fetch_historical_ohlcv
+from cryptolab.levels import QUALITY_WEIGHTS, add_confluence, candle_duration, find_zones
+from cryptolab.market_context import assess_market
+from cryptolab.research_ui import show_research
 
-st.set_page_config(page_title="CryptoLab", page_icon="📈", layout="wide")
-st.title("📈 CryptoLab")
-st.caption("Market structure research · Binance public market data · Educational analysis, not financial advice")
+title = f"CryptoLab v{__version__}"
+st.set_page_config(page_title=title, page_icon="📈", layout="wide")
+st.title(f"📈 {title}")
+st.caption("Market structure research · Binance candles · Educational analysis, not financial advice")
 TF_WEIGHTS = {"15m": 0.5, "1h": 1.0, "4h": 1.5, "1d": 2.0}
 TF_LABELS = {"15m": "15 minutes", "1h": "1 hour", "4h": "4 hours", "1d": "1 day"}
 
 
 @st.fragment(run_every=1)
-def show_btc_price():
+def show_btc_quote():
     try:
-        st.session_state.btc_price = fetch_btc_price()
+        st.session_state.btc_quote = fetch_btc_quote()
     except (requests.RequestException, ValueError):
-        st.caption("Binance quote unavailable. Any displayed price is the last received.")
-    price = st.session_state.get("btc_price")
-    st.metric("Bitcoin · BTC/USDT", f"{price:,.2f} USDT" if price is not None else "—")
+        st.warning("Bybit quote unavailable. If shown, the quote is the last received.")
+    st.caption("Bitcoin · BTC/USDT · Bybit Spot")
+    quote = st.session_state.get("btc_quote")
+    if quote is None:
+        st.markdown("### —")
+        return
+    price, change_pct = quote
+    color = "green" if change_pct > 0 else "red" if change_pct < 0 else "gray"
+    st.markdown(f"### :{color}[{price:,.2f} USDT] &nbsp; :{color}[{change_pct:+.2f}%] (24h)")
 
 
-show_btc_price()
+show_btc_quote()
 
 def get_scale_configs() -> dict:
     configs = {}
@@ -46,8 +57,25 @@ with st.sidebar:
     scale_configs = get_scale_configs()
     max_extremes = st.slider("Recent highs/lows per scale", 3, 8, 5)
     live_lookback = st.slider("Live analysis candles", 50, 500, 150, 25)
+    with st.expander("Support & resistance settings"):
+        method = st.selectbox("Clustering method", ["ATR", "Percentage"])
+        tolerance = (
+            st.slider("Clustering width (ATR)", 0.1, 3.0, 0.5, 0.1)
+            if method == "ATR" else st.slider("Clustering width (%)", 0.05, 3.0, 0.5, 0.05)
+        )
+        zone_options = {
+            "method": method, "tolerance": tolerance,
+            "reaction_horizon": st.number_input("Reaction horizon (candles)", 1, 100, 10),
+            "half_life": st.number_input("Recency half-life (candles)", 1, 500, 50),
+            "minimum_touches": st.number_input("Minimum independent touches", 0, 20, 0),
+        }
+        if st.checkbox("Customize quality weights"):
+            zone_options["weights"] = {
+                name: st.number_input(f"{name} weight", 0.0, 1.0, weight, 0.05)
+                for name, weight in QUALITY_WEIGHTS.items()
+            }
 
-tab_live, tab_test = st.tabs(["📊 Live market structure", "🧪 Trend detector backtest"])
+tab_live, tab_test, tab_research = st.tabs(["📊 Live market structure", "🧪 Trend detector backtest", "Research Lab"])
 
 with tab_live:
     selected_tfs = st.multiselect("Timeframes", list(TF_WEIGHTS), default=["15m", "1h", "4h", "1d"],
@@ -57,7 +85,7 @@ with tab_live:
     elif not selected_tfs:
         st.info("Select at least one timeframe.")
     else:
-        settings = (symbol, tuple(selected_tfs), live_lookback, scale_configs, max_extremes)
+        settings = (symbol, tuple(selected_tfs), live_lookback, scale_configs, max_extremes, zone_options)
         if st.button("Update market structure"):
             results, errors = {}, {}
             with st.spinner("Loading candles and analysing market structure..."):
@@ -68,11 +96,15 @@ with tab_live:
                         results[tf] = analyze_timeframe(candles, live_lookback, scale_configs, max_extremes)
                     except Exception as exc:
                         errors[tf] = str(exc)
-            st.session_state.structure_snapshot = (settings, results, errors)
+            zones = add_confluence(
+                [zone for tf, result in results.items() for zone in find_zones(result, tf, **zone_options)],
+                TF_WEIGHTS,
+            )
+            st.session_state.structure_snapshot = (settings, results, errors, zones)
         snapshot = st.session_state.get("structure_snapshot")
         results, errors = {}, {}
         if snapshot and snapshot[0] == settings:
-            _, results, errors = snapshot
+            _, results, errors, zones = snapshot
         else:
             st.info("Click Update market structure to analyse the selected settings.")
         for tf, message in errors.items():
@@ -95,11 +127,64 @@ with tab_live:
             chart_tf = st.selectbox("Chart timeframe", list(results), format_func=lambda x: f"{x} · {TF_LABELS[x]}")
             chart_result = results[chart_tf]
             chart_data = chart_result["window"]
+            with st.expander("Market context settings"):
+                context_quality = st.slider("Significant zone quality", 0, 100, 25)
+                context_near = st.number_input("Near a zone (ATR)", 0.1, 5.0, 0.75)
+                context_room = st.number_input("Required room (ATR)", 0.1, 10.0, 1.5)
+                trend_weight = st.slider("Trend share of context score", 0.0, 1.0, 0.6)
+            decision_time = chart_data["time"].iloc[-1] + candle_duration(chart_tf)
+            # Live timeframes can close at different times. Use local zones for location,
+            # and expose current cross-timeframe agreement separately.
+            local_zones = [zone for zone in zones if zone["Timeframe"] == chart_tf]
+            directions = {result["direction"] for result in results.values()}
+            context = assess_market(
+                float(chart_data["close"].iloc[-1]), chart_result["atr"], overall, local_zones,
+                minimum_quality=context_quality, proximity=context_near, room=context_room,
+                trend_weight=trend_weight, location_weight=1 - trend_weight,
+                conflicting={"Uptrend", "Downtrend"} <= directions,
+            )
+            with st.expander("Market assessment", expanded=True):
+                st.write(f"**{context['classification']}** · {chart_tf} close · bias {context['direction']}")
+                st.caption(f"Trend quality {overall['trend_quality']:.0f}/100 · structure "
+                           f"{overall['structure_score']:.0f}/100 · agreement {overall['agreeing']}/{overall['selected']}")
+                if context["classification"] in {"Conflicting Structure", "Bullish Near Resistance", "Bearish Near Support"}:
+                    st.warning("The trend is opposed by another timeframe or a nearby zone.")
+                for name in ("support", "resistance"):
+                    zone = context[name]
+                    if zone:
+                        distance = context[f"{name}_atr"]
+                        atr_text = f" · {distance:.2f} ATR" if distance is not None else ""
+                        st.write(f"{name.title()} {zone['Center']:,.2f} · quality {zone['Quality']:.0f}/100"
+                                 f" · {context[f'{name}_pct']:.2f}%{atr_text} · {zone['Confluence']}")
+                    else:
+                        st.caption(f"No significant {name} within the analysis window.")
+                if context["room_atr"] is not None:
+                    st.caption(f"Room to the next zone in the trend direction: {context['room_atr']:.2f} ATR.")
+                location, score = context["location_quality"], context["context_score"]
+                if score is not None:
+                    st.caption(f"Location Quality {location:.0f}/100 · Market Context Score {score:.0f}/100")
+                else:
+                    st.caption("Insufficient evidence for a context score.")
+            with st.expander("Chart overlays"):
+                show_pivots = st.checkbox("Show pivot markers", value=True)
+                show_labels = st.checkbox("Show zone labels", value=True)
+                overlay_tfs = st.multiselect("Zone timeframes", list(results), default=list(results))
+                overlay_types = st.multiselect("Zone types",
+                    ["Support", "Resistance", "Price Inside Zone", "Potential Role Reversal", "Broken / Inactive"],
+                    default=["Support", "Resistance", "Price Inside Zone", "Potential Role Reversal"])
+                min_zone_quality = st.slider("Minimum level quality", 0, 100, 0)
+                max_zones = st.slider("Maximum displayed zones", 1, 30, 8)
+            visible_zones = sorted(
+                (z for z in zones if z["Timeframe"] in overlay_tfs
+                 and z["Status"] in overlay_types and z["Quality"] >= min_zone_quality),
+                key=lambda z: -z["Quality"],
+            )[:max_zones]
             fig = go.Figure()
             fig.add_trace(go.Candlestick(x=chart_data["time"], open=chart_data["open"], high=chart_data["high"],
                 low=chart_data["low"], close=chart_data["close"], name=symbol))
             marker_sizes = {"Micro": 7, "Swing": 10, "Macro": 13}
-            for scale_name, scale_result in chart_result["scales"].items():
+            chart_scales = chart_result["scales"] if show_pivots else {}
+            for scale_name, scale_result in chart_scales.items():
                 pivots = scale_result["pivots"]
                 for kind in ["High", "Low"]:
                     subset = pivots[pivots["kind"] == kind]
@@ -108,9 +193,37 @@ with tab_live:
                             name=f"{scale_name} {kind}",
                             marker={"symbol": "triangle-down" if kind == "High" else "triangle-up", "size": marker_sizes[scale_name]},
                             hovertemplate=f"{scale_name} {kind}<br>%{{x}}<br>%{{y:.4f}}<extra></extra>"))
+            zone_colors = {"Support": "#3ba272", "Resistance": "#d65a63", "Price Inside Zone": "#c39c42",
+                           "Potential Role Reversal": "#a881cc", "Broken / Inactive": "#8b949e"}
+            for zone in visible_zones:
+                color = zone_colors[zone["Status"]]
+                start = max(zone["Available at"], chart_data["time"].iloc[0])
+                end = decision_time
+                if start >= end:
+                    continue
+                fig.add_shape(type="rect", x0=start, x1=end, y0=zone["Lower bound"], y1=zone["Upper bound"],
+                              fillcolor=color, opacity=0.18, line_width=0, layer="below")
+                label = f"{zone['Status']} · {zone['Timeframe']} · {zone['Center']:,.2f} · {zone['Quality']:.0f}/100 · {zone['Touches']} touches"
+                hover = "<br>".join(f"{key}: {zone[key]}" for key in (
+                    "Lower bound", "Upper bound", "Reaction strength", "Recency score", "Structural importance",
+                    "Zone integrity", "Last touch", "Distance %", "Confluence",
+                ))
+                fig.add_trace(go.Scatter(x=[start, end], y=[zone["Center"]] * 2,
+                    mode="lines+text" if show_labels else "lines", line={"color": color, "dash": "dot"},
+                    text=["", label] if show_labels else None, textposition="top left", name=label,
+                    hovertemplate=f"{label}<br>{hover}<extra></extra>", showlegend=False))
             fig.update_layout(title=f"{symbol} · {chart_tf} · {chart_result['direction']} · quality {chart_result['trend_quality']:.0f}/100",
                 xaxis_title="Time (UTC)", yaxis_title="Price", height=650, xaxis_rangeslider_visible=False)
             st.plotly_chart(fig, use_container_width=True)
+            st.subheader("Support & resistance levels")
+            st.caption("Current zone geometry is projected from the confirmation date. Level Quality is a heuristic.")
+            if zones:
+                zone_table = pd.DataFrame(zones).sort_values("Quality", ascending=False)
+                st.dataframe(zone_table, hide_index=True)
+                st.download_button("Download levels CSV", zone_table.to_csv(index=False),
+                                   file_name=f"{symbol}_levels.csv", mime="text/csv")
+            else:
+                st.info("No zones found with the current settings.")
             details = []
             for name, r in chart_result["scales"].items():
                 details.append({"Scale": name, "Pivot L/R": f'{r["left"]}/{r["right"]}',
@@ -179,4 +292,7 @@ with tab_test:
             except Exception as exc:
                 st.error(f"Backtest failed: {exc}")
 
-st.caption("Binance public market data · Only fully closed candles are analysed · No API keys required")
+with tab_research:
+    show_research(symbol, TF_WEIGHTS, scale_configs, max_extremes, zone_options)
+
+st.caption("Binance candles · Bybit spot quote · No API keys required")

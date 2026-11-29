@@ -14,16 +14,18 @@ def find_pivots(frame: pd.DataFrame, left: int = 2, right: int = 2) -> pd.DataFr
     if left < 1 or right < 1:
         raise ValueError("Pivot left/right must be at least 1.")
     data = frame.reset_index(drop=True)
+    width = left + right + 1
+    if len(data) < width:
+        return pd.DataFrame(columns=["index", "time", "price", "kind"])
     found = []
-    for i in range(left, len(data) - right):
-        start, end = i - left, i + right + 1
-        hi = data.loc[start:end - 1, "high"].to_numpy(dtype=float)
-        lo = data.loc[start:end - 1, "low"].to_numpy(dtype=float)
-        ch, cl = float(data.loc[i, "high"]), float(data.loc[i, "low"])
-        if np.isclose(ch, np.max(hi)) and np.count_nonzero(np.isclose(hi, ch)) == 1:
-            found.append({"index": i, "time": data.loc[i, "time"], "price": ch, "kind": "High"})
-        if np.isclose(cl, np.min(lo)) and np.count_nonzero(np.isclose(lo, cl)) == 1:
-            found.append({"index": i, "time": data.loc[i, "time"], "price": cl, "kind": "Low"})
+    for column, kind, extreme in (("high", "High", np.max), ("low", "Low", np.min)):
+        prices = data[column].to_numpy(dtype=float)
+        windows = np.lib.stride_tricks.sliding_window_view(prices, width)
+        centers = windows[:, left]
+        unique = np.isclose(windows, centers[:, None]).sum(axis=1) == 1
+        indices = np.flatnonzero(unique & np.isclose(centers, extreme(windows, axis=1))) + left
+        for i in indices:
+            found.append({"index": i, "time": data.loc[i, "time"], "price": prices[i], "kind": kind})
     if not found:
         return pd.DataFrame(columns=["index", "time", "price", "kind"])
     return pd.DataFrame(found).sort_values(["index", "kind"]).reset_index(drop=True)
